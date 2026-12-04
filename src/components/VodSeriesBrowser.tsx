@@ -20,6 +20,8 @@ interface VodSeriesBrowserProps {
   activeSource: PlaylistSource | null;
   favoritesSet: Set<string>;
   userAgent: string;
+  selectedCategory: string;
+  onSelectCategory: (cat: string) => void;
   onPlayItem: (item: ChannelItem) => void;
   onToggleFavorite: (channelId: string) => void;
 }
@@ -30,11 +32,12 @@ export const VodSeriesBrowser: React.FC<VodSeriesBrowserProps> = ({
   activeSource,
   favoritesSet,
   userAgent,
+  selectedCategory,
+  onSelectCategory,
   onPlayItem,
   onToggleFavorite,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('__ALL__');
   const [visibleLimit, setVisibleLimit] = useState(120);
 
   // Xtream Series detail drawer state
@@ -54,12 +57,22 @@ export const VodSeriesBrowser: React.FC<VodSeriesBrowserProps> = ({
   }, [items, mode]);
 
   useEffect(() => {
-    setSelectedCategory('__ALL__');
     setSearchQuery('');
     setSelectedSeries(null);
     setSeriesDetail(null);
     setVisibleLimit(120);
   }, [mode, activeSource?.id]);
+
+  useEffect(() => {
+    if (
+      selectedCategory !== '__ALL__' &&
+      selectedCategory !== '__FAV__' &&
+      categories.length > 0 &&
+      !categories.some((c) => c.name === selectedCategory)
+    ) {
+      onSelectCategory('__ALL__');
+    }
+  }, [categories, selectedCategory, onSelectCategory]);
 
   const filteredItems = useMemo(() => {
     let base =
@@ -153,7 +166,7 @@ export const VodSeriesBrowser: React.FC<VodSeriesBrowserProps> = ({
           <button
             className={`cat-row-btn ${selectedCategory === '__ALL__' ? 'active' : ''}`}
             onClick={() => {
-              setSelectedCategory('__ALL__');
+              onSelectCategory('__ALL__');
               setSelectedSeries(null);
             }}
           >
@@ -167,7 +180,7 @@ export const VodSeriesBrowser: React.FC<VodSeriesBrowserProps> = ({
           <button
             className={`cat-row-btn ${selectedCategory === '__FAV__' ? 'active' : ''}`}
             onClick={() => {
-              setSelectedCategory('__FAV__');
+              onSelectCategory('__FAV__');
               setSelectedSeries(null);
             }}
           >
@@ -185,7 +198,7 @@ export const VodSeriesBrowser: React.FC<VodSeriesBrowserProps> = ({
               key={cat.name}
               className={`cat-row-btn ${selectedCategory === cat.name ? 'active' : ''}`}
               onClick={() => {
-                setSelectedCategory(cat.name);
+                onSelectCategory(cat.name);
                 setSelectedSeries(null);
               }}
               title={cat.name}

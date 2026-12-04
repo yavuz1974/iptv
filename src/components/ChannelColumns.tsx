@@ -19,6 +19,8 @@ interface ChannelColumnsProps {
   showEpgInList: boolean;
   isLoadingSource: boolean;
   hideCategories?: boolean;
+  selectedCategory: string;
+  onSelectCategory: (cat: string) => void;
   uiLanguage: UILanguage;
   onSelectChannel: (channel: ChannelItem) => void;
   onRefreshSource: () => void;
@@ -62,6 +64,8 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
   showEpgInList,
   isLoadingSource,
   hideCategories = false,
+  selectedCategory,
+  onSelectCategory,
   uiLanguage,
   onSelectChannel,
   onRefreshSource,
@@ -71,7 +75,6 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
   const t = getDict(uiLanguage);
   const [catSearch, setCatSearch] = useState('');
   const [chanSearch, setChanSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('__ALL__');
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(640);
   const [nowMs, setNowMs] = useState(Date.now());
@@ -114,11 +117,12 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
   useEffect(() => {
     if (
       selectedCategory !== '__ALL__' &&
+      categories.length > 0 &&
       !categories.some((c) => c.name === selectedCategory)
     ) {
-      setSelectedCategory('__ALL__');
+      onSelectCategory('__ALL__');
     }
-  }, [categories, selectedCategory]);
+  }, [categories, selectedCategory, onSelectCategory]);
 
   const filteredChannels = useMemo(() => {
     const base =
@@ -203,7 +207,7 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
           <div className="cat-list-scroll" role="listbox" aria-label="Categories">
             <button
               className={`cat-row-btn ${selectedCategory === '__ALL__' ? 'active' : ''}`}
-              onClick={() => setSelectedCategory('__ALL__')}
+              onClick={() => onSelectCategory('__ALL__')}
             >
               <span className="cat-row-name">{t.all}</span>
               <span className="cat-row-count">{channels.length}</span>
@@ -213,7 +217,7 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
               <button
                 key={cat.name}
                 className={`cat-row-btn ${selectedCategory === cat.name ? 'active' : ''}`}
-                onClick={() => setSelectedCategory(cat.name)}
+                onClick={() => onSelectCategory(cat.name)}
                 title={cat.name}
               >
                 <span className="cat-row-name">{cat.name}</span>

@@ -61,6 +61,19 @@ export default function App() {
 
   const [activeSection, setActiveSection] = useState<NavSection>('live');
   const [navCollapsed, setNavCollapsed] = useState(false);
+  const [selectedCategoryBySection, setSelectedCategoryBySection] = useState<Record<string, string>>({
+    live: '__ALL__',
+    sports: '__ALL__',
+    search: '__ALL__',
+    movie: '__ALL__',
+    series: '__ALL__',
+  });
+
+  const setSectionCategory = useCallback((section: string, category: string) => {
+    setSelectedCategoryBySection((prev) =>
+      prev[section] === category ? prev : { ...prev, [section]: category }
+    );
+  }, []);
 
   const [channels, setChannels] = useState<ChannelItem[]>([]);
   const [activeChannel, setActiveChannel] = useState<ChannelItem | null>(null);
@@ -628,40 +641,24 @@ export default function App() {
 
           <main className="workspace-content">
             {isSplitChannelView && (
-              <>
-                <ChannelColumns
-                  headingOverride={splitHeadingOverride}
-                  channels={currentSplitList}
-                  activeChannel={activeChannel}
-                  epg={epg}
-                  showEpgInList={store.settings.showEpgInList}
-                  isLoadingSource={isLoadingSource}
-                  hideCategories={activeSection === 'favorites' || activeSection === 'resume'}
-                  uiLanguage={store.settings.uiLanguage || 'tr'}
-                  onSelectChannel={(ch) => handleSelectChannel(ch, false)}
-                  onRefreshSource={() => {
-                    if (store.activePlaylistId) handleRefreshPlaylist(store.activePlaylistId);
-                  }}
-                  onOpenEpg={() => setActiveSection('epg')}
-                  searchInputRef={searchInputRef}
-                />
-
-                <VideoPlayer
-                  channel={activeChannel}
-                  proxyBaseUrl={proxyBaseUrl}
-                  settings={store.settings}
-                  epg={epg}
-                  isFavorite={activeChannel ? favoritesSet.has(activeChannel.id) : false}
-                  expandedWatch={expandedWatch}
-                  onSetExpandedWatch={setExpandedWatch}
-                  onToggleFavorite={handleToggleFavorite}
-                  onPrevChannel={() => handlePrevNextChannel(-1)}
-                  onNextChannel={() => handlePrevNextChannel(1)}
-                  onOpenEpg={() => setActiveSection('epg')}
-                  onUpdateSettings={handleUpdateSettings}
-                  onShowToast={showToast}
-                />
-              </>
+              <ChannelColumns
+                headingOverride={splitHeadingOverride}
+                channels={currentSplitList}
+                activeChannel={activeChannel}
+                epg={epg}
+                showEpgInList={store.settings.showEpgInList}
+                isLoadingSource={isLoadingSource}
+                hideCategories={activeSection === 'favorites' || activeSection === 'resume'}
+                selectedCategory={selectedCategoryBySection[activeSection] || '__ALL__'}
+                onSelectCategory={(cat) => setSectionCategory(activeSection, cat)}
+                uiLanguage={store.settings.uiLanguage || 'tr'}
+                onSelectChannel={(ch) => handleSelectChannel(ch, false)}
+                onRefreshSource={() => {
+                  if (store.activePlaylistId) handleRefreshPlaylist(store.activePlaylistId);
+                }}
+                onOpenEpg={() => setActiveSection('epg')}
+                searchInputRef={searchInputRef}
+              />
             )}
 
             {activeSection === 'dashboard' && (
@@ -674,8 +671,7 @@ export default function App() {
                 history={store.history}
                 onNavigate={(sec) => setActiveSection(sec)}
                 onSelectChannel={(ch) => {
-                  setActiveSection('live');
-                  handleSelectChannel(ch, false);
+                  handleSelectChannel(ch, true);
                 }}
                 onOpenPlaylists={() => setShowPlaylistsModal(true)}
               />
@@ -688,8 +684,9 @@ export default function App() {
                 activeSource={activeSource}
                 favoritesSet={favoritesSet}
                 userAgent={store.settings.userAgent}
+                selectedCategory={selectedCategoryBySection[activeSection] || '__ALL__'}
+                onSelectCategory={(cat) => setSectionCategory(activeSection, cat)}
                 onPlayItem={(item) => {
-                  setActiveSection('live');
                   handleSelectChannel(item, true);
                 }}
                 onToggleFavorite={handleToggleFavorite}
@@ -706,9 +703,29 @@ export default function App() {
                 onLoadEpgUrl={(url) => loadEpgFromUrl(url, false)}
                 onLoadEpgFile={loadEpgFromFile}
                 onSelectChannel={(ch) => {
-                  setActiveSection('live');
-                  handleSelectChannel(ch, false);
+                  handleSelectChannel(ch, true);
                 }}
+              />
+            )}
+
+            {(isSplitChannelView || expandedWatch) && (
+              <VideoPlayer
+                channel={activeChannel}
+                proxyBaseUrl={proxyBaseUrl}
+                settings={store.settings}
+                epg={epg}
+                isFavorite={activeChannel ? favoritesSet.has(activeChannel.id) : false}
+                expandedWatch={expandedWatch}
+                onSetExpandedWatch={setExpandedWatch}
+                onToggleFavorite={handleToggleFavorite}
+                onPrevChannel={() => handlePrevNextChannel(-1)}
+                onNextChannel={() => handlePrevNextChannel(1)}
+                onOpenEpg={() => {
+                  setExpandedWatch(false);
+                  setActiveSection('epg');
+                }}
+                onUpdateSettings={handleUpdateSettings}
+                onShowToast={showToast}
               />
             )}
           </main>
