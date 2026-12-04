@@ -845,6 +845,97 @@ body,
 .player-video.ratio-16-9 { aspect-ratio: 16 / 9; object-fit: fill; width: auto; height: 100%; max-width: 100%; }
 .player-video.ratio-4-3 { aspect-ratio: 4 / 3; object-fit: fill; width: auto; height: 100%; max-width: 100%; }
 
+/* Crisp WebVTT / HLS Subtitle Cue Styling */
+.player-video::cue {
+  background-color: rgba(8, 8, 12, 0.72);
+  color: #ffffff;
+  font-family: 'Segoe UI Variable', 'Segoe UI', Inter, sans-serif;
+  font-weight: 600;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  line-height: 1.35;
+}
+
+.player-video.sub-sm::cue {
+  font-size: 15px;
+}
+
+.player-video.sub-md::cue {
+  font-size: 20px;
+}
+
+.player-video.sub-lg::cue {
+  font-size: 26px;
+}
+
+.preview-video-box.drag-sub-active {
+  border-color: var(--crimson);
+  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.45);
+}
+
+.popup-divider {
+  height: 1px;
+  background: var(--border-hairline);
+  margin: 5px 0;
+}
+
+.popup-inline-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  color: #a1a1aa;
+}
+
+.mini-chip-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mini-chip-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e4e4e7;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.mini-chip-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.mini-chip-btn.active {
+  background: var(--crimson);
+  border-color: transparent;
+  color: #fff;
+}
+
+.lang-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid var(--border-hairline);
+  background: #14151b;
+  color: #e5e7eb;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s;
+}
+
+.lang-pill-btn:hover {
+  background: #1e2029;
+  border-color: var(--border-strong);
+}
+
 /* Player Overlays */
 .player-overlay {
   position: absolute;

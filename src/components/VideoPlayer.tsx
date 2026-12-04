@@ -17,6 +17,8 @@ import {
   Monitor,
   Settings2,
   AudioLines,
+  Subtitles,
+  Upload,
   CalendarClock,
   Tv,
   AlertTriangle,
@@ -32,6 +34,13 @@ import {
   getCurrentAndNextProgram,
   getProgramsForChannel,
 } from '../utils/epgParser';
+import {
+  convertToWebVtt,
+  ExternalSubtitle,
+  formatTrackLanguage,
+  shiftWebVtt,
+} from '../utils/subtitleUtils';
+import { getDict } from '../utils/i18n';
 
 interface VideoPlayerProps {
   channel: ChannelItem | null;
@@ -50,6 +59,12 @@ interface VideoPlayerProps {
 }
 
 type EngineType = 'hls' | 'mpegts' | 'native' | null;
+
+interface EmbeddedTrackInfo {
+  id: number;
+  name: string;
+  lang: string;
+}
 
 const ASPECT_OPTIONS: { value: PlayerSettings['aspectRatio']; label: string }[] = [
   { value: 'contain', label: 'Orijinal' },
@@ -84,8 +99,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   onUpdateSettings,
   onShowToast,
 }) => {
+  const t = getDict(settings.uiLanguage);
+
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const mpegtsRef = useRef<mpegts.Player | null>(null);
   const hideTimerRef = useRef<number | null>(null);
@@ -106,18 +124,152 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [forceTsFallback, setForceTsFallback] = useState(false);
 
+  // Quality, Audio Language, and Subtitle states
   const [qualityLevels, setQualityLevels] = useState<{ index: number; label: string }[]>([]);
   const [currentQuality, setCurrentQuality] = useState<number>(-1);
-  const [audioTracks, setAudioTracks] = useState<{ id: number; name: string }[]>([]);
+
+  const [audioTracks, setAudioTracks] = useState<EmbeddedTrackInfo[]>([]);
   const [currentAudioTrack, setCurrentAudioTrack] = useState<number>(0);
 
-  const [openMenu, setOpenMenu] = useState<'quality' | 'audio' | 'aspect' | null>(null);
+  const [hlsSubTracks, setHlsSubTracks] = useState<EmbeddedTrackInfo[]>([]);
+  const [activeSubMode, setActiveSubMode] = useState<'off' | 'hls' | 'external'>('off');
+  const [currentHlsSub, setCurrentHlsSub] = useState<number>(-1);
+  const [externalSub, setExternalSub] = useState<ExternalSubtitle | null>(null);
+  const [subOffsetSec, setSubOffsetSec] = useState<number>(0);
+  const [isDraggingSub, setIsDraggingSub] = useState(false);
+
+  const [openMenu, setOpenMenu] = useState<'quality' | 'audio' | 'subtitle' | 'aspect' | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
+  // Reset channel-specific states on channel switch
   useEffect(() => {
     setForceTsFallback(false);
     setOpenMenu(null);
+    setSubOffsetSec(0);
+    setActiveSubMode('off');
+    setCurrentHlsSub(-1);
+    setExternalSub((prev) => {
+      if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return null;
+    });
   }, [channel?.id]);
+
+  // Revoke external subtitle blob on unmount
+  useEffect(() => {
+    return () => {
+      if (externalSub?.blobUrl) URL.revokeObjectURL(externalSub.blobUrl);
+    };
+  }, [externalSub]);
+
+  // Sync external subtitle <track> visibility & offset
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const tracks = video.textTracks;
+    for (let i = 0; i < tracks.length; i++) {
+      const tr = tracks[i];
+      if (tr.label === '__DEMIR_EXTERNAL__') {
+        tr.mode = activeSubMode === 'external' ? 'showing' : 'disabled';
+      } else if (activeSubMode !== 'hls') {
+        tr.mode = 'disabled';
+      }
+    }
+  }, [activeSubMode, externalSub]);
+
+  const applyExternalSubtitleText = useCallback(
+    (rawContent: string, fileName: string) => {
+      const vttText = convertToWebVtt(rawContent, fileName);
+      const blob = new Blob([vttText], { type: 'text/vtt;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
+
+      setExternalSub((prev) => {
+        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+        return {
+          id: `ext_${Date.now()}`,
+          label: fileName.replace(/\.(srt|vtt|ass|ssa|txt)$/i, ''),
+          vttText,
+          blobUrl,
+        };
+      });
+
+      if (hlsRef.current) {
+        hlsRef.current.subtitleTrack = -1;
+        hlsRef.current.subtitleDisplay = false;
+      }
+      setCurrentHlsSub(-1);
+      setSubOffsetSec(0);
+      setActiveSubMode('external');
+      setOpenMenu(null);
+      onShowToast(`${t.subtitleLoadedToast}: ${fileName}`);
+    },
+    [onShowToast, t.subtitleLoadedToast]
+  );
+
+  const handleLoadSubtitleFile = async () => {
+    if (window.demirAPI) {
+      const res = await window.demirAPI.openSubtitleFile();
+      if (res.canceled) return;
+      if (res.error || !res.content) {
+        onShowToast(res.error || 'Altyazı dosyası okunamadı.');
+        return;
+      }
+      applyExternalSubtitleText(res.content, res.fileName || 'altyazi.srt');
+    } else {
+      fileInputRef.current?.click();
+    }
+  };
+
+  const handleSubtitleOffsetChange = (deltaSec: number) => {
+    if (!externalSub) return;
+    const nextOffset = Number((subOffsetSec + deltaSec).toFixed(1));
+    setSubOffsetSec(nextOffset);
+    const shifted = shiftWebVtt(externalSub.vttText, nextOffset);
+    const blob = new Blob([shifted], { type: 'text/vtt;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    setExternalSub((prev) => {
+      if (!prev) return null;
+      if (prev.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return { ...prev, blobUrl };
+    });
+  };
+
+  const handleSelectHlsSubtitle = (trackId: number) => {
+    if (trackId < 0) {
+      if (hlsRef.current) {
+        hlsRef.current.subtitleTrack = -1;
+        hlsRef.current.subtitleDisplay = false;
+      }
+      setCurrentHlsSub(-1);
+      setActiveSubMode('off');
+    } else {
+      if (hlsRef.current) {
+        hlsRef.current.subtitleTrack = trackId;
+        hlsRef.current.subtitleDisplay = true;
+      }
+      setCurrentHlsSub(trackId);
+      setActiveSubMode('hls');
+    }
+    setOpenMenu(null);
+  };
+
+  const handleSelectExternalSub = () => {
+    if (!externalSub) return;
+    if (hlsRef.current) {
+      hlsRef.current.subtitleTrack = -1;
+      hlsRef.current.subtitleDisplay = false;
+    }
+    setCurrentHlsSub(-1);
+    setActiveSubMode('external');
+    setOpenMenu(null);
+  };
+
+  const handleSelectAudioTrack = (trackId: number) => {
+    if (hlsRef.current) {
+      hlsRef.current.audioTrack = trackId;
+      setCurrentAudioTrack(trackId);
+    }
+    setOpenMenu(null);
+  };
 
   const destroyEngines = useCallback(() => {
     if (hlsRef.current) {
@@ -141,6 +293,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   }, []);
 
+  // Main stream loader
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !channel || !channel.url) {
@@ -161,6 +314,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setCurrentQuality(-1);
     setAudioTracks([]);
     setCurrentAudioTrack(0);
+    setHlsSubTracks([]);
+    setCurrentHlsSub(-1);
     setCurrentTime(0);
     setDuration(0);
 
@@ -227,12 +382,52 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_, data) => {
         if (cancelled) return;
-        const tracks = (data.audioTracks || []).map((t, idx) => ({
+        const tracks: EmbeddedTrackInfo[] = (data.audioTracks || []).map((tr, idx) => ({
           id: idx,
-          name: t.name || t.lang || `Ses ${idx + 1}`,
+          name: formatTrackLanguage(tr.name, tr.lang, idx + 1),
+          lang: (tr.lang || '').toLowerCase(),
         }));
         setAudioTracks(tracks);
-        setCurrentAudioTrack(hls.audioTrack);
+
+        // Auto-select preferred audio language if configured
+        const pref = (settings.preferredAudioLang || '').toLowerCase();
+        if (pref && pref !== 'auto' && tracks.length > 1) {
+          const match = tracks.find(
+            (tr) => tr.lang.startsWith(pref) || tr.name.toLowerCase().includes(pref)
+          );
+          if (match) {
+            hls.audioTrack = match.id;
+            setCurrentAudioTrack(match.id);
+            return;
+          }
+        }
+        setCurrentAudioTrack(hls.audioTrack >= 0 ? hls.audioTrack : 0);
+      });
+
+      hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_, data) => {
+        if (cancelled) return;
+        const subs: EmbeddedTrackInfo[] = (data.subtitleTracks || []).map((tr, idx) => ({
+          id: idx,
+          name: formatTrackLanguage(tr.name, tr.lang, idx + 1),
+          lang: (tr.lang || '').toLowerCase(),
+        }));
+        setHlsSubTracks(subs);
+
+        const prefSub = (settings.preferredSubtitleLang || 'off').toLowerCase();
+        if (prefSub !== 'off' && subs.length > 0) {
+          const match = subs.find(
+            (s) => s.lang.startsWith(prefSub) || s.name.toLowerCase().includes(prefSub)
+          );
+          if (match) {
+            hls.subtitleTrack = match.id;
+            hls.subtitleDisplay = true;
+            setCurrentHlsSub(match.id);
+            setActiveSubMode('hls');
+            return;
+          }
+        }
+        hls.subtitleTrack = -1;
+        hls.subtitleDisplay = false;
       });
 
       hls.on(Hls.Events.ERROR, (_, data) => {
@@ -306,6 +501,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     settings.useProxy,
     settings.userAgent,
     settings.bufferSize,
+    settings.preferredAudioLang,
+    settings.preferredSubtitleLang,
     reloadNonce,
     forceTsFallback,
     destroyEngines,
@@ -390,7 +587,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => {
       if (!openMenu) setControlsVisible(false);
-    }, 3000);
+    }, 3200);
   }, [openMenu]);
 
   const togglePlay = useCallback(() => {
@@ -459,6 +656,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         handleReload();
+      } else if (e.key === 'c' || e.key === 'C') {
+        e.preventDefault();
+        setOpenMenu((prev) => (prev === 'subtitle' ? null : 'subtitle'));
+        setControlsVisible(true);
       } else if (e.key === 'ArrowUp' && !e.ctrlKey) {
         e.preventDefault();
         onPrevChannel();
@@ -480,11 +681,25 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     onNextChannel,
   ]);
 
+  // Drag & drop .srt/.vtt onto video viewport
+  const handleDropFile = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingSub(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    if (!/\.(srt|vtt|ass|ssa|txt)$/i.test(file.name)) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      applyExternalSubtitleText(String(reader.result || ''), file.name);
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
   const handleCopyUrl = () => {
     if (!channel?.url) return;
     navigator.clipboard?.writeText(channel.url);
     setCopiedUrl(true);
-    onShowToast('Yayın bağlantısı kopyalandı.');
+    onShowToast(t.urlCopiedToast);
     setTimeout(() => setCopiedUrl(false), 1800);
   };
 
@@ -495,6 +710,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       ? 'ratio-4-3'
       : `ratio-${settings.aspectRatio}`;
 
+  const subSizeClass = `sub-${settings.subtitleSize || 'md'}`;
+
   const programs = getProgramsForChannel(channel, epg);
   const { current: currentProg, next: nextProg, progress: epgProgress } =
     getCurrentAndNextProgram(programs);
@@ -502,16 +719,42 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const isVodSeekable =
     channel && channel.type !== 'live' && Number.isFinite(duration) && duration > 0;
 
+  const hasActiveSub = activeSubMode !== 'off';
+
   return (
     <section className={`preview-stage ${expandedWatch ? 'expanded-watch' : ''}`}>
-      {/* 16:9 Rounded Live Preview Box (expands to full window on Watch!) */}
+      {/* Hidden browser fallback file input for external subtitles */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".srt,.vtt,.ass,.ssa,.txt"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            applyExternalSubtitleText(String(reader.result || ''), file.name);
+          };
+          reader.readAsText(file, 'utf-8');
+          e.target.value = '';
+        }}
+      />
+
+      {/* 16:9 Rounded Live Preview Box */}
       <div
         ref={boxRef}
-        className="preview-video-box"
+        className={`preview-video-box ${isDraggingSub ? 'drag-sub-active' : ''}`}
         onMouseMove={pokeControls}
         onMouseLeave={() => {
           if (isPlaying && !openMenu) setControlsVisible(false);
         }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDraggingSub(true);
+        }}
+        onDragLeave={() => setIsDraggingSub(false)}
+        onDrop={handleDropFile}
         onDoubleClick={() => {
           if (expandedWatch) {
             toggleFullscreen();
@@ -522,27 +765,38 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       >
         <video
           ref={videoRef}
-          className={`player-video ${aspectClass}`}
+          className={`player-video ${aspectClass} ${subSizeClass}`}
           playsInline
+          crossOrigin="anonymous"
           onClick={() => {
             setOpenMenu(null);
             togglePlay();
           }}
-        />
+        >
+          {externalSub && (
+            <track
+              key={externalSub.blobUrl}
+              kind="subtitles"
+              label="__DEMIR_EXTERNAL__"
+              src={externalSub.blobUrl}
+              default={activeSubMode === 'external'}
+            />
+          )}
+        </video>
 
-        {/* Idle / No Channel Placeholder */}
+        {/* Idle Placeholder */}
         {!channel && (
           <div className="player-center-state" style={{ background: '#17181f' }}>
             <div className="preview-placeholder-logo">
               <Tv size={32} color="#6b7280" />
             </div>
             <div style={{ fontSize: 13.5, color: '#9ca3af', fontWeight: 500 }}>
-              Demir Player — Kanal seçin
+              Demir Player — {t.noChannelSelected}
             </div>
           </div>
         )}
 
-        {/* Loading Overlay with Channel Logo (just like screenshot preview state!) */}
+        {/* Loading Overlay */}
         {channel && isLoading && !errorMsg && (
           <div className="player-center-state">
             <div className="preview-placeholder-logo">
@@ -591,9 +845,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             <div className="player-osd-top">
               <div className="controls-group">
                 {expandedWatch && (
-                  <button className="ctrl-btn" onClick={handleExitWatchMode} title="Listeye Dön (Esc)">
+                  <button className="ctrl-btn" onClick={handleExitWatchMode} title="Esc">
                     <ArrowLeft size={15} />
-                    Geri
+                    {t.backToList}
                   </button>
                 )}
                 {expandedWatch && (
@@ -603,6 +857,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 )}
                 {resolution && <span className="badge badge-tech">{resolution}</span>}
                 {engine && <span className="badge badge-tech">{engine.toUpperCase()}</span>}
+                {hasActiveSub && <span className="badge badge-live">CC</span>}
               </div>
 
               <div className="controls-group">
@@ -610,7 +865,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                   <button
                     className="ctrl-btn"
                     onClick={handleOpenWatchMode}
-                    title="Geniş İzleme Modu"
+                    title={t.watch}
                   >
                     <Expand size={14} />
                   </button>
@@ -644,7 +899,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
               <div className="controls-row">
                 <div className="controls-group">
-                  <button className="ctrl-btn play-main" onClick={togglePlay} title="Oynat / Duraklat">
+                  <button className="ctrl-btn play-main" onClick={togglePlay} title="Space">
                     {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
                   </button>
 
@@ -673,23 +928,23 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     </>
                   ) : (
                     <>
-                      <button className="ctrl-btn" onClick={onPrevChannel} title="Önceki Kanal">
+                      <button className="ctrl-btn" onClick={onPrevChannel}>
                         <SkipBack size={14} />
                       </button>
-                      <button className="ctrl-btn" onClick={onNextChannel} title="Sonraki Kanal">
+                      <button className="ctrl-btn" onClick={onNextChannel}>
                         <SkipForward size={14} />
                       </button>
                     </>
                   )}
 
-                  <button className="ctrl-btn" onClick={handleReload} title="Yeniden Bağla (R)">
+                  <button className="ctrl-btn" onClick={handleReload} title="R">
                     <RotateCw size={13} />
                   </button>
 
                   <button
                     className="ctrl-btn"
                     onClick={() => setIsMuted((m) => !m)}
-                    title="Sessiz (M)"
+                    title="M"
                   >
                     {isMuted || volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />}
                   </button>
@@ -709,47 +964,164 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 </div>
 
                 <div className="controls-group">
-                  {audioTracks.length > 1 && (
-                    <div className="popup-menu-anchor">
-                      <button
-                        className="ctrl-btn"
-                        onClick={() => setOpenMenu((m) => (m === 'audio' ? null : 'audio'))}
-                      >
-                        <AudioLines size={13} />
-                      </button>
-                      {openMenu === 'audio' && (
-                        <div className="player-popup-menu">
-                          <div className="popup-menu-title">Ses Kanalı</div>
-                          {audioTracks.map((t) => (
-                            <button
-                              key={t.id}
-                              className={`popup-menu-item ${currentAudioTrack === t.id ? 'selected' : ''}`}
-                              onClick={() => {
-                                if (hlsRef.current) hlsRef.current.audioTrack = t.id;
-                                setCurrentAudioTrack(t.id);
-                                setOpenMenu(null);
-                              }}
-                            >
-                              <span>{t.name}</span>
-                              {currentAudioTrack === t.id && <Check size={13} />}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {/* SUBTITLES (CC) MENU — ALWAYS AVAILABLE */}
+                  <div className="popup-menu-anchor">
+                    <button
+                      className="ctrl-btn"
+                      style={{
+                        borderColor: hasActiveSub ? 'rgba(225, 29, 72, 0.7)' : undefined,
+                        background: hasActiveSub ? 'rgba(225, 29, 72, 0.25)' : undefined,
+                      }}
+                      onClick={() => setOpenMenu((m) => (m === 'subtitle' ? null : 'subtitle'))}
+                      title={`${t.subtitles} (C)`}
+                    >
+                      <Subtitles size={14} />
+                      <span>CC</span>
+                    </button>
 
+                    {openMenu === 'subtitle' && (
+                      <div className="player-popup-menu" style={{ minWidth: 230 }}>
+                        <div className="popup-menu-title">{t.subtitles}</div>
+
+                        <button
+                          className={`popup-menu-item ${activeSubMode === 'off' ? 'selected' : ''}`}
+                          onClick={() => handleSelectHlsSubtitle(-1)}
+                        >
+                          <span>{t.subtitlesOff}</span>
+                          {activeSubMode === 'off' && <Check size={13} />}
+                        </button>
+
+                        {hlsSubTracks.map((sub) => (
+                          <button
+                            key={sub.id}
+                            className={`popup-menu-item ${
+                              activeSubMode === 'hls' && currentHlsSub === sub.id ? 'selected' : ''
+                            }`}
+                            onClick={() => handleSelectHlsSubtitle(sub.id)}
+                          >
+                            <span>{sub.name}</span>
+                            {activeSubMode === 'hls' && currentHlsSub === sub.id && <Check size={13} />}
+                          </button>
+                        ))}
+
+                        {externalSub && (
+                          <button
+                            className={`popup-menu-item ${activeSubMode === 'external' ? 'selected' : ''}`}
+                            onClick={handleSelectExternalSub}
+                          >
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              📄 {externalSub.label}
+                            </span>
+                            {activeSubMode === 'external' && <Check size={13} />}
+                          </button>
+                        )}
+
+                        <div className="popup-divider" />
+
+                        <button className="popup-menu-item" onClick={handleLoadSubtitleFile}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#fda4af' }}>
+                            <Upload size={13} />
+                            {t.loadSubtitleFile}
+                          </span>
+                        </button>
+
+                        <div className="popup-divider" />
+
+                        {/* Subtitle Font Size */}
+                        <div className="popup-inline-controls">
+                          <span>{t.subtitleSize}</span>
+                          <div className="mini-chip-group">
+                            {(['sm', 'md', 'lg'] as const).map((sz) => (
+                              <button
+                                key={sz}
+                                className={`mini-chip-btn ${
+                                  (settings.subtitleSize || 'md') === sz ? 'active' : ''
+                                }`}
+                                onClick={() => onUpdateSettings({ ...settings, subtitleSize: sz })}
+                              >
+                                {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Subtitle Sync Offset for External Subtitles */}
+                        {externalSub && (
+                          <div className="popup-inline-controls">
+                            <span>
+                              {t.subtitleDelay} ({subOffsetSec > 0 ? `+${subOffsetSec}s` : `${subOffsetSec}s`})
+                            </span>
+                            <div className="mini-chip-group">
+                              <button
+                                className="mini-chip-btn"
+                                onClick={() => handleSubtitleOffsetChange(-0.5)}
+                              >
+                                -0.5s
+                              </button>
+                              <button
+                                className="mini-chip-btn"
+                                onClick={() => handleSubtitleOffsetChange(0.5)}
+                              >
+                                +0.5s
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* AUDIO LANGUAGE MENU — ALWAYS AVAILABLE */}
+                  <div className="popup-menu-anchor">
+                    <button
+                      className="ctrl-btn"
+                      onClick={() => setOpenMenu((m) => (m === 'audio' ? null : 'audio'))}
+                      title={t.audioLanguage}
+                    >
+                      <AudioLines size={14} />
+                      <span>
+                        {audioTracks.length > 1
+                          ? audioTracks[currentAudioTrack]?.lang?.toUpperCase() || 'DİL'
+                          : 'DİL'}
+                      </span>
+                    </button>
+
+                    {openMenu === 'audio' && (
+                      <div className="player-popup-menu" style={{ minWidth: 210 }}>
+                        <div className="popup-menu-title">{t.audioLanguage}</div>
+                        {audioTracks.length > 0 ? (
+                          audioTracks.map((tr) => (
+                            <button
+                              key={tr.id}
+                              className={`popup-menu-item ${currentAudioTrack === tr.id ? 'selected' : ''}`}
+                              onClick={() => handleSelectAudioTrack(tr.id)}
+                            >
+                              <span>{tr.name}</span>
+                              {currentAudioTrack === tr.id && <Check size={13} />}
+                            </button>
+                          ))
+                        ) : (
+                          <div style={{ padding: '7px 9px', fontSize: 12, color: '#9ca3af' }}>
+                            {t.defaultAudioSingle}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* QUALITY SELECTOR */}
                   {qualityLevels.length > 1 && (
                     <div className="popup-menu-anchor">
                       <button
                         className="ctrl-btn"
                         onClick={() => setOpenMenu((m) => (m === 'quality' ? null : 'quality'))}
+                        title={t.quality}
                       >
                         <Settings2 size={13} />
                       </button>
                       {openMenu === 'quality' && (
                         <div className="player-popup-menu">
-                          <div className="popup-menu-title">Çözünürlük</div>
+                          <div className="popup-menu-title">{t.quality}</div>
                           <button
                             className={`popup-menu-item ${currentQuality === -1 ? 'selected' : ''}`}
                             onClick={() => {
@@ -758,7 +1130,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                               setOpenMenu(null);
                             }}
                           >
-                            <span>Otomatik</span>
+                            <span>{t.autoQuality}</span>
                             {currentQuality === -1 && <Check size={13} />}
                           </button>
                           {qualityLevels.map((lvl) => (
@@ -780,17 +1152,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     </div>
                   )}
 
+                  {/* ASPECT RATIO */}
                   <div className="popup-menu-anchor">
                     <button
                       className="ctrl-btn"
                       onClick={() => setOpenMenu((m) => (m === 'aspect' ? null : 'aspect'))}
-                      title="Görüntü Oranı"
+                      title={t.aspectRatio}
                     >
                       <Monitor size={13} />
                     </button>
                     {openMenu === 'aspect' && (
                       <div className="player-popup-menu">
-                        <div className="popup-menu-title">En-Boy Oranı</div>
+                        <div className="popup-menu-title">{t.aspectRatio}</div>
                         {ASPECT_OPTIONS.map((opt) => (
                           <button
                             key={opt.value}
@@ -814,19 +1187,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         )}
       </div>
 
-      {/* Preview Details & Actions below the 16:9 Box (hidden in expanded watch mode) */}
+      {/* Preview Details & Actions below the 16:9 Box */}
       {!expandedWatch && (
         <div className="preview-details">
           <span className={`live-red-badge ${channel && channel.type !== 'live' ? 'vod' : ''}`}>
             {!channel || channel.type === 'live'
-              ? 'CANLI'
+              ? t.liveBadge
               : channel.type === 'movie'
-              ? 'FİLM'
-              : 'DİZİ'}
+              ? t.movieBadge
+              : t.seriesBadge}
           </span>
 
           <h2 className="preview-channel-title">
-            {channel ? channel.name : 'Kanal Seçilmedi'}
+            {channel ? channel.name : t.noChannelSelected}
           </h2>
 
           {channel && currentProg ? (
@@ -844,17 +1217,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               </div>
               {nextProg && (
                 <div className="preview-program-text">
-                  Sıradaki ({formatClock(nextProg.start)}): {nextProg.title}
+                  {t.nextUp} ({formatClock(nextProg.start)}): {nextProg.title}
                 </div>
               )}
             </div>
           ) : (
             <div className="preview-program-text">
-              {channel?.plot || 'Program bilgisi mevcut değil'}
+              {channel?.plot || t.noProgramInfo}
             </div>
           )}
 
-          {/* White Pill Watch + Dark Pill Add to Favourites */}
+          {/* White Pill Watch + Dark Pill Add to Favourites + Subtitle quick pill */}
           <div className="preview-actions-row">
             <button
               className="btn-watch-white"
@@ -862,7 +1235,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               onClick={handleOpenWatchMode}
             >
               <Play size={15} fill="currentColor" />
-              İzle
+              {t.watch}
             </button>
 
             <button
@@ -871,15 +1244,26 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               onClick={() => channel && onToggleFavorite(channel.id)}
             >
               <Heart size={15} fill={isFavorite ? 'currentColor' : 'none'} />
-              {isFavorite ? 'Favorilerde' : 'Favorilere Ekle'}
+              {isFavorite ? t.inFavourites : t.addToFavourites}
             </button>
+
+            {channel && (
+              <button
+                className={`btn-fav-pill ${hasActiveSub ? 'is-fav' : ''}`}
+                onClick={handleLoadSubtitleFile}
+                title={t.loadSubtitleFile}
+              >
+                <Subtitles size={15} />
+                {t.subtitles}
+              </button>
+            )}
 
             {channel && (
               <button
                 className="btn-fav-pill"
                 style={{ padding: '10px 13px' }}
                 onClick={handleCopyUrl}
-                title="Yayın URL'sini Kopyala"
+                title="URL"
               >
                 {copiedUrl ? <Check size={15} color="var(--success)" /> : <Copy size={15} />}
               </button>
@@ -889,12 +1273,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {/* Full-width TV Guide (EPG) Pill Button */}
           <button className="btn-epg-wide" onClick={onOpenEpg}>
             <CalendarClock size={16} />
-            TV Rehberi (EPG)
+            {t.tvGuideEpg}
           </button>
 
-          <p className="preview-hint-text">
-            Önizlemeyi başlatmak için bir kanala tıklayın. İzle veya büyütme düğmesi tam ekran açar.
-          </p>
+          <p className="preview-hint-text">{t.previewHint}</p>
         </div>
       )}
     </section>

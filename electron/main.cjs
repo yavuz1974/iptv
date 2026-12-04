@@ -184,6 +184,41 @@ app.whenReady().then(async () => {
     }
   });
 
+  ipcMain.handle('dialog:openSubtitle', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Altyazı Dosyası Seç (.srt / .vtt / .ass)',
+      filters: [
+        { name: 'Altyazı Dosyaları', extensions: ['srt', 'vtt', 'ass', 'ssa', 'txt'] },
+        { name: 'Tüm Dosyalar', extensions: ['*'] },
+      ],
+      properties: ['openFile'],
+    });
+    if (result.canceled || !result.filePaths.length) {
+      return { canceled: true };
+    }
+    const filePath = result.filePaths[0];
+    try {
+      const raw = fs.readFileSync(filePath);
+      let content = '';
+      // Detect UTF-8 BOM or valid UTF-8, otherwise fall back to Windows-1254 (Turkish)
+      try {
+        const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+        content = utf8Decoder.decode(raw);
+      } catch {
+        const trDecoder = new TextDecoder('windows-1254');
+        content = trDecoder.decode(raw);
+      }
+      return {
+        canceled: false,
+        filePath,
+        fileName: path.basename(filePath),
+        content,
+      };
+    } catch (err) {
+      return { canceled: false, error: err.message };
+    }
+  });
+
   // IPC Handlers: Local JSON Persistence
   ipcMain.handle('store:load', () => {
     const filePath = getStorePath();

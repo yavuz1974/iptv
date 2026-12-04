@@ -9,6 +9,7 @@ import {
 import { ChannelItem, EpgIndex } from '../types';
 import { getCurrentAndNextProgram, getProgramsForChannel } from '../utils/epgParser';
 import { normalizeTurkish } from '../utils/bridge';
+import { getDict, UILanguage } from '../utils/i18n';
 
 interface ChannelColumnsProps {
   headingOverride?: string;
@@ -18,6 +19,7 @@ interface ChannelColumnsProps {
   showEpgInList: boolean;
   isLoadingSource: boolean;
   hideCategories?: boolean;
+  uiLanguage: UILanguage;
   onSelectChannel: (channel: ChannelItem) => void;
   onRefreshSource: () => void;
   onOpenEpg: () => void;
@@ -60,11 +62,13 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
   showEpgInList,
   isLoadingSource,
   hideCategories = false,
+  uiLanguage,
   onSelectChannel,
   onRefreshSource,
   onOpenEpg,
   searchInputRef,
 }) => {
+  const t = getDict(uiLanguage);
   const [catSearch, setCatSearch] = useState('');
   const [chanSearch, setChanSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('__ALL__');
@@ -152,7 +156,7 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
 
   const currentHeading =
     headingOverride ||
-    (selectedCategory === '__ALL__' ? 'Tüm Kategoriler' : selectedCategory);
+    (selectedCategory === '__ALL__' ? t.allCategories : selectedCategory);
 
   return (
     <>
@@ -163,7 +167,7 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
             <button
               className="icon-btn"
               onClick={onOpenEpg}
-              title="TV Rehberi (EPG)"
+              title={t.tvGuideEpg}
             >
               <CalendarClock size={16} />
             </button>
@@ -171,7 +175,6 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
               className="icon-btn"
               onClick={onRefreshSource}
               disabled={isLoadingSource}
-              title="Listeyi Yenile"
             >
               <RefreshCw size={15} className={isLoadingSource ? 'spin-icon' : ''} />
             </button>
@@ -182,7 +185,7 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
               <input
                 className="pill-search-input compact"
                 type="text"
-                placeholder="Kategori ara..."
+                placeholder={t.searchCategory}
                 value={catSearch}
                 onChange={(e) => setCatSearch(e.target.value)}
               />
@@ -197,12 +200,12 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
             </div>
           </div>
 
-          <div className="cat-list-scroll" role="listbox" aria-label="Kategoriler">
+          <div className="cat-list-scroll" role="listbox" aria-label="Categories">
             <button
               className={`cat-row-btn ${selectedCategory === '__ALL__' ? 'active' : ''}`}
               onClick={() => setSelectedCategory('__ALL__')}
             >
-              <span className="cat-row-name">Tümü</span>
+              <span className="cat-row-name">{t.all}</span>
               <span className="cat-row-count">{channels.length}</span>
             </button>
 
@@ -233,7 +236,7 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
             ref={searchInputRef}
             className="pill-search-input"
             type="text"
-            placeholder="Kanal ara..."
+            placeholder={t.searchChannel}
             value={chanSearch}
             onChange={(e) => setChanSearch(e.target.value)}
           />
@@ -241,7 +244,6 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
             <button
               className="pill-search-clear"
               onClick={() => setChanSearch('')}
-              title="Temizle"
             >
               <X size={14} />
             </button>
@@ -249,7 +251,7 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
         </div>
 
         <div className="channels-subcount">
-          {currentHeading} · {filteredChannels.length.toLocaleString('tr-TR')} kanal
+          {currentHeading} · {filteredChannels.length.toLocaleString()} {t.channelsUnit}
         </div>
 
         <div
@@ -271,10 +273,10 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
             >
               <Tv size={32} opacity={0.35} />
               <div style={{ fontSize: 13.5, fontWeight: 600, color: '#a1a1aa' }}>
-                Kanal bulunamadı
+                {t.noChannelFound}
               </div>
               <div style={{ fontSize: 12 }}>
-                Arama filtresini değiştirin veya sol menüden kaynak ekleyin.
+                {t.noChannelHint}
               </div>
             </div>
           ) : (
@@ -283,7 +285,7 @@ export const ChannelColumns: React.FC<ChannelColumnsProps> = ({
                 const realIdx = startIndex + idx;
                 const isSelected = activeChannel?.id === ch.id;
 
-                let epgSubtitle = 'Program bilgisi mevcut değil';
+                let epgSubtitle = t.noProgramInfo;
                 if (showEpgInList && epg) {
                   const progs = getProgramsForChannel(ch, epg);
                   if (progs.length) {

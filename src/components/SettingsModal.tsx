@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, Settings, ShieldCheck, Trash2 } from 'lucide-react';
+import { X, Settings, ShieldCheck, Trash2, Globe } from 'lucide-react';
 import { PlayerSettings } from '../types';
+import { getDict, UI_LANGUAGE_OPTIONS, UILanguage } from '../utils/i18n';
 
 interface SettingsModalProps {
   settings: PlayerSettings;
@@ -32,14 +33,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const update = <K extends keyof PlayerSettings>(key: K, value: PlayerSettings[K]) => {
     onChange({ ...settings, [key]: value });
   };
+  const t = getDict(settings.uiLanguage);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>
-            <Settings size={18} color="var(--accent)" />
-            Demir Player Ayarları
+            <Settings size={18} color="var(--crimson)" />
+            {t.settingsTitle}
           </h2>
           <button className="icon-btn" onClick={onClose}>
             <X size={18} />
@@ -47,6 +49,76 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="modal-body">
+          {/* Language & Subtitle Preferences */}
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <Globe size={13} />
+                {t.uiLanguageLabel}
+              </label>
+              <select
+                className="form-select"
+                value={settings.uiLanguage || 'tr'}
+                onChange={(e) => update('uiLanguage', e.target.value as UILanguage)}
+              >
+                {UI_LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label} ({opt.short})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">{t.subtitleSize}</label>
+              <select
+                className="form-select"
+                value={settings.subtitleSize || 'md'}
+                onChange={(e) =>
+                  update('subtitleSize', e.target.value as PlayerSettings['subtitleSize'])
+                }
+              >
+                <option value="sm">{t.sizeSmall}</option>
+                <option value="md">{t.sizeMedium}</option>
+                <option value="lg">{t.sizeLarge}</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">{t.preferredAudioLangLabel}</label>
+              <select
+                className="form-select"
+                value={settings.preferredAudioLang || 'tr'}
+                onChange={(e) => update('preferredAudioLang', e.target.value)}
+              >
+                <option value="auto">Otomatik / Varsayılan</option>
+                <option value="tr">Türkçe (TR)</option>
+                <option value="en">English (EN)</option>
+                <option value="de">Deutsch (DE)</option>
+                <option value="fr">Français (FR)</option>
+                <option value="ar">العربية (AR)</option>
+                <option value="ru">Русский (RU)</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">{t.preferredSubLangLabel}</label>
+              <select
+                className="form-select"
+                value={settings.preferredSubtitleLang || 'off'}
+                onChange={(e) => update('preferredSubtitleLang', e.target.value)}
+              >
+                <option value="off">{t.subtitlesOff}</option>
+                <option value="tr">Türkçe (TR)</option>
+                <option value="en">English (EN)</option>
+                <option value="de">Deutsch (DE)</option>
+                <option value="fr">Français (FR)</option>
+                <option value="ar">العربية (AR)</option>
+              </select>
+            </div>
+          </div>
           {/* CORS-Free Local Proxy */}
           <div className="playlist-card">
             <div>

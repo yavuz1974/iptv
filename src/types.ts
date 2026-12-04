@@ -119,6 +119,10 @@ export interface PlayerSettings {
   aspectRatio: 'contain' | 'cover' | 'fill' | '16:9' | '4:3';
   bufferSize: 'low' | 'normal' | 'high';
   showEpgInList: boolean;
+  uiLanguage: 'tr' | 'en' | 'de' | 'fr';
+  preferredAudioLang: string;
+  preferredSubtitleLang: string;
+  subtitleSize: 'sm' | 'md' | 'lg';
 }
 
 export interface PersistedStore {
@@ -148,6 +152,7 @@ export interface DemirAPI {
   fetchText: (url: string, userAgent?: string) => Promise<{ ok: boolean; text?: string; error?: string }>;
   openM3UFile: () => Promise<{ canceled: boolean; filePath?: string; fileName?: string; content?: string; error?: string }>;
   openEPGFile: () => Promise<{ canceled: boolean; filePath?: string; fileName?: string; content?: string; error?: string }>;
+  openSubtitleFile: () => Promise<{ canceled: boolean; filePath?: string; fileName?: string; content?: string; error?: string }>;
   loadStore: () => Promise<PersistedStore | null>;
   saveStore: (data: PersistedStore) => Promise<{ ok: boolean; error?: string }>;
 }

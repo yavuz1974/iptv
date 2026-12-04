@@ -11,8 +11,10 @@ import {
   RefreshCw,
   Check,
   Pin,
+  Globe,
 } from 'lucide-react';
 import { PlaylistSource, WindowState } from '../types';
+import { getDict, UI_LANGUAGE_OPTIONS, UILanguage } from '../utils/i18n';
 
 interface WindowTitleBarProps {
   windowState: WindowState;
@@ -68,6 +70,8 @@ interface TopStatusBarProps {
   totalChannelsCount: number;
   epgLoaded: boolean;
   isLoading: boolean;
+  uiLanguage: UILanguage;
+  onChangeUiLanguage: (lang: UILanguage) => void;
   onSelectPlaylist: (id: string) => void;
   onRefreshActive: () => void;
   onOpenPlaylists: () => void;
@@ -80,18 +84,26 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
   totalChannelsCount,
   epgLoaded,
   isLoading,
+  uiLanguage,
+  onChangeUiLanguage,
   onSelectPlaylist,
   onRefreshActive,
   onOpenPlaylists,
   onOpenEpg,
 }) => {
+  const t = getDict(uiLanguage);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   const dropRef = useRef<HTMLDivElement>(null);
+  const langRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       if (dropRef.current && !dropRef.current.contains(e.target as Node)) {
         setDropdownOpen(false);
+      }
+      if (langRef.current && !langRef.current.contains(e.target as Node)) {
+        setLangOpen(false);
       }
     };
     document.addEventListener('mousedown', onDocClick);
@@ -107,15 +119,15 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
 
   const statusDetail =
     activeSource?.type === 'xtream' && activeSource.accountInfo?.expDate
-      ? `Bitiş: ${activeSource.accountInfo.expDate}`
-      : `${totalChannelsCount.toLocaleString('tr-TR')} içerik`;
+      ? `${activeSource.accountInfo.expDate}`
+      : `${totalChannelsCount.toLocaleString()} ${t.itemsCount}`;
 
   return (
     <header className="top-status-bar">
       <button
         className="status-gold-pill"
         onClick={onOpenPlaylists}
-        title="Kaynak ve hesap detayları"
+        title={t.sources}
       >
         <ShieldCheck size={14} />
         <span style={{ fontWeight: 800, letterSpacing: 0.4 }}>DEMİR PRO</span>
@@ -124,10 +136,41 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
       </button>
 
       <div className="top-bar-right">
+        {/* Quick UI Language Switcher */}
+        <div className="connected-pill-wrap" ref={langRef}>
+          <button
+            className="lang-pill-btn"
+            onClick={() => setLangOpen((v) => !v)}
+            title={t.uiLanguageLabel}
+          >
+            <Globe size={14} color="#9ca3af" />
+            <span>{(uiLanguage || 'tr').toUpperCase()}</span>
+          </button>
+
+          {langOpen && (
+            <div className="source-dropdown" style={{ width: 170 }}>
+              <div className="popup-menu-title">{t.uiLanguageLabel}</div>
+              {UI_LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  className={`popup-menu-item ${uiLanguage === opt.code ? 'selected' : ''}`}
+                  onClick={() => {
+                    onChangeUiLanguage(opt.code);
+                    setLangOpen(false);
+                  }}
+                >
+                  <span>{opt.label}</span>
+                  {uiLanguage === opt.code && <Check size={13} />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         <button
           className="notif-btn"
           onClick={onOpenEpg}
-          title={epgLoaded ? 'EPG Rehberi Aktif' : 'EPG Yayın Akışı Rehberi'}
+          title={t.tvGuideEpg}
         >
           <Bell size={15} />
           {epgLoaded && <span className="notif-dot" />}
@@ -139,9 +182,9 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
             onClick={() => setDropdownOpen((v) => !v)}
           >
             <span className={`connected-dot ${!activeSource ? 'offline' : ''}`} />
-            <span style={{ color: '#9ca3af', fontWeight: 500 }}>BAĞLI</span>
+            <span style={{ color: '#9ca3af', fontWeight: 500 }}>{t.connected}</span>
             <span style={{ color: '#ffffff', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {activeSource?.name || 'Kaynak Yok'}
+              {activeSource?.name || t.noSource}
             </span>
             {activeSource && <span className="source-type-chip">{sourceTag}</span>}
             <ChevronDown size={13} color="#9ca3af" />

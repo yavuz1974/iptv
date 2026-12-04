@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('demirAPI', {
   // Native File Dialogs
   openM3UFile: () => ipcRenderer.invoke('dialog:openM3U'),
   openEPGFile: () => ipcRenderer.invoke('dialog:openEPG'),
+  openSubtitleFile: () => ipcRenderer.invoke('dialog:openSubtitle'),
 
   // Persistent Storage
   loadStore: () => ipcRenderer.invoke('store:load'),

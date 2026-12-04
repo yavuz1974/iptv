@@ -15,6 +15,7 @@ import {
   PanelLeftOpen,
 } from 'lucide-react';
 import { PlaylistSource } from '../types';
+import { getDict, UILanguage } from '../utils/i18n';
 
 export type NavSection =
   | 'dashboard'
@@ -35,6 +36,7 @@ interface LeftNavProps {
   activeSource: PlaylistSource | null;
   favoritesCount: number;
   historyCount: number;
+  uiLanguage: UILanguage;
   onOpenPlaylists: () => void;
   onOpenSettings: () => void;
 }
@@ -47,9 +49,11 @@ export const LeftNav: React.FC<LeftNavProps> = ({
   activeSource,
   favoritesCount,
   historyCount,
+  uiLanguage,
   onOpenPlaylists,
   onOpenSettings,
 }) => {
+  const t = getDict(uiLanguage);
   const profileName = activeSource?.username || activeSource?.name || 'Demir';
   const profileInitial = profileName.trim().charAt(0).toUpperCase() || 'D';
 
@@ -92,76 +96,76 @@ export const LeftNav: React.FC<LeftNavProps> = ({
         <div className="nav-scroll">
           {/* MENU Section */}
           <div className="nav-section">
-            {!collapsed && <div className="nav-section-label">MENÜ</div>}
+            {!collapsed && <div className="nav-section-label">{t.menu}</div>}
 
             <button
               className={`nav-item ${activeSection === 'dashboard' ? 'active-red' : ''}`}
               onClick={() => onSelectSection('dashboard')}
-              title="Ana Sayfa"
+              title={t.dashboard}
             >
               <Home size={16} />
-              {!collapsed && <span>Ana Sayfa</span>}
+              {!collapsed && <span>{t.dashboard}</span>}
             </button>
 
             <button
               className={`nav-item ${activeSection === 'live' ? 'active-red' : ''}`}
               onClick={() => onSelectSection('live')}
-              title="Canlı TV"
+              title={t.liveTv}
             >
               <Tv size={16} />
-              {!collapsed && <span>Canlı TV</span>}
+              {!collapsed && <span>{t.liveTv}</span>}
             </button>
 
             <button
               className={`nav-item ${activeSection === 'movie' ? 'active-red' : ''}`}
               onClick={() => onSelectSection('movie')}
-              title="Filmler"
+              title={t.movies}
             >
               <Film size={16} />
-              {!collapsed && <span>Filmler</span>}
+              {!collapsed && <span>{t.movies}</span>}
             </button>
 
             <button
               className={`nav-item ${activeSection === 'series' ? 'active-red' : ''}`}
               onClick={() => onSelectSection('series')}
-              title="Diziler"
+              title={t.series}
             >
               <Clapperboard size={16} />
-              {!collapsed && <span>Diziler</span>}
+              {!collapsed && <span>{t.series}</span>}
             </button>
 
             <button
               className={`nav-item ${activeSection === 'sports' ? 'active-red' : ''}`}
               onClick={() => onSelectSection('sports')}
-              title="Spor & Futbol"
+              title={t.sports}
             >
               <Trophy size={16} />
-              {!collapsed && <span>Spor</span>}
+              {!collapsed && <span>{t.sports}</span>}
             </button>
           </div>
 
           {/* TOOLS Section */}
           <div className="nav-section">
-            {!collapsed && <div className="nav-section-label">ARAÇLAR</div>}
+            {!collapsed && <div className="nav-section-label">{t.tools}</div>}
 
             <button
               className="nav-item"
               onClick={onOpenPlaylists}
-              title="Kaynaklar / Liste Ekle"
+              title={t.sources}
             >
               <FolderPlus size={16} />
-              {!collapsed && <span>Kaynaklar</span>}
+              {!collapsed && <span>{t.sources}</span>}
             </button>
 
             <button
               className={`nav-item ${activeSection === 'resume' ? 'active-card' : ''}`}
               onClick={() => onSelectSection('resume')}
-              title="Kaldığın Yerden (Son İzlenenler)"
+              title={t.resume}
             >
               <History size={16} />
               {!collapsed && (
                 <>
-                  <span>Son İzlenen</span>
+                  <span>{t.resume}</span>
                   {historyCount > 0 && <span className="nav-count-pill">{historyCount}</span>}
                 </>
               )}
@@ -170,21 +174,21 @@ export const LeftNav: React.FC<LeftNavProps> = ({
             <button
               className={`nav-item subtle-card ${activeSection === 'search' ? 'active-card' : ''}`}
               onClick={() => onSelectSection('search')}
-              title="Genel Arama (Ctrl+F)"
+              title={`${t.search} (Ctrl+F)`}
             >
               <Search size={16} />
-              {!collapsed && <span>Arama</span>}
+              {!collapsed && <span>{t.search}</span>}
             </button>
 
             <button
               className={`nav-item subtle-card ${activeSection === 'favorites' ? 'active-card' : ''}`}
               onClick={() => onSelectSection('favorites')}
-              title="Favoriler"
+              title={t.favorites}
             >
               <Heart size={16} />
               {!collapsed && (
                 <>
-                  <span>Favoriler</span>
+                  <span>{t.favorites}</span>
                   {favoritesCount > 0 && <span className="nav-count-pill">{favoritesCount}</span>}
                 </>
               )}
@@ -198,15 +202,15 @@ export const LeftNav: React.FC<LeftNavProps> = ({
         <button
           className={`nav-item amber-link ${activeSection === 'epg' ? 'active-card' : ''}`}
           onClick={() => onSelectSection('epg')}
-          title="EPG Yayın Akışı Rehberi"
+          title={t.tvGuideEpg}
         >
           <CalendarClock size={16} />
-          {!collapsed && <span>TV Rehberi (EPG)</span>}
+          {!collapsed && <span>{t.tvGuideEpg}</span>}
         </button>
 
-        <button className="nav-item" onClick={onOpenSettings} title="Ayarlar">
+        <button className="nav-item" onClick={onOpenSettings} title={t.settings}>
           <Settings size={16} />
-          {!collapsed && <span>Ayarlar</span>}
+          {!collapsed && <span>{t.settings}</span>}
         </button>
 
         <button

@@ -8,6 +8,10 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   aspectRatio: 'contain',
   bufferSize: 'normal',
   showEpgInList: true,
+  uiLanguage: 'tr',
+  preferredAudioLang: 'tr',
+  preferredSubtitleLang: 'off',
+  subtitleSize: 'md',
 };
 
 export const DEFAULT_STORE: PersistedStore = {

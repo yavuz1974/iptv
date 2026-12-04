@@ -19,6 +19,7 @@ import { parseM3U } from './utils/m3uParser';
 import { loadXtreamPlaylist } from './utils/xtreamClient';
 import { parseXmltv } from './utils/epgParser';
 import { buildDemoChannels, buildDemoEpg, DEMO_SOURCE_ID } from './utils/demoPlaylist';
+import { getDict } from './utils/i18n';
 import { LeftNav, NavSection } from './components/LeftNav';
 import { WindowTitleBar, TopStatusBar } from './components/TopHeader';
 import { ChannelColumns } from './components/ChannelColumns';
@@ -563,15 +564,17 @@ export default function App() {
     activeSection === 'resume' ||
     activeSection === 'search';
 
+  const t = getDict(store.settings.uiLanguage);
+
   const splitHeadingOverride =
     activeSection === 'sports'
-      ? 'Spor & Futbol'
+      ? t.sportsTitle
       : activeSection === 'favorites'
-      ? 'Favoriler'
+      ? t.favorites
       : activeSection === 'resume'
-      ? 'Son İzlenenler'
+      ? t.resume
       : activeSection === 'search'
-      ? 'Genel Arama'
+      ? t.globalSearchTitle
       : undefined;
 
   return (
@@ -593,6 +596,7 @@ export default function App() {
           activeSource={activeSource}
           favoritesCount={favoriteChannels.length}
           historyCount={store.history.length}
+          uiLanguage={store.settings.uiLanguage || 'tr'}
           onOpenPlaylists={() => {
             setSourceError(null);
             setShowPlaylistsModal(true);
@@ -607,6 +611,10 @@ export default function App() {
             totalChannelsCount={channels.length}
             epgLoaded={Boolean(epg && epg.programCount > 0)}
             isLoading={isLoadingSource}
+            uiLanguage={store.settings.uiLanguage || 'tr'}
+            onChangeUiLanguage={(lang) =>
+              handleUpdateSettings({ ...store.settings, uiLanguage: lang })
+            }
             onSelectPlaylist={handleSelectPlaylist}
             onRefreshActive={() => {
               if (store.activePlaylistId) handleRefreshPlaylist(store.activePlaylistId);
@@ -629,6 +637,7 @@ export default function App() {
                   showEpgInList={store.settings.showEpgInList}
                   isLoadingSource={isLoadingSource}
                   hideCategories={activeSection === 'favorites' || activeSection === 'resume'}
+                  uiLanguage={store.settings.uiLanguage || 'tr'}
                   onSelectChannel={(ch) => handleSelectChannel(ch, false)}
                   onRefreshSource={() => {
                     if (store.activePlaylistId) handleRefreshPlaylist(store.activePlaylistId);
