@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   preferredAudioLang: 'tr',
   preferredSubtitleLang: 'off',
   subtitleSize: 'md',
+  theme: 'dark',
 };
 
 export const DEFAULT_STORE: PersistedStore = {

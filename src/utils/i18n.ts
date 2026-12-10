@@ -71,6 +71,9 @@ export interface Dictionary {
   clearHistory: string;
   subtitleLoadedToast: string;
   urlCopiedToast: string;
+  themeLabel: string;
+  darkMode: string;
+  lightMode: string;
 }
 
 const TR: Dictionary = {
@@ -137,6 +140,9 @@ const TR: Dictionary = {
   clearHistory: 'İzleme Geçmişini Temizle',
   subtitleLoadedToast: 'Altyazı yüklendi',
   urlCopiedToast: 'Yayın bağlantısı kopyalandı.',
+  themeLabel: 'Görünüm Teması',
+  darkMode: 'Koyu Mod',
+  lightMode: 'Açık Mod',
 };
 
 const EN: Dictionary = {
@@ -203,6 +209,9 @@ const EN: Dictionary = {
   clearHistory: 'Clear Watch History',
   subtitleLoadedToast: 'Subtitle loaded',
   urlCopiedToast: 'Stream URL copied to clipboard.',
+  themeLabel: 'Appearance Theme',
+  darkMode: 'Dark Mode',
+  lightMode: 'Light Mode',
 };
 
 const DE: Dictionary = {
@@ -269,6 +278,9 @@ const DE: Dictionary = {
   clearHistory: 'Verlauf löschen',
   subtitleLoadedToast: 'Untertitel geladen',
   urlCopiedToast: 'Stream-URL kopiert.',
+  themeLabel: 'Farbschema',
+  darkMode: 'Dunkelmodus',
+  lightMode: 'Hellmodus',
 };
 
 const FR: Dictionary = {
@@ -335,6 +347,9 @@ const FR: Dictionary = {
   clearHistory: 'Effacer l’historique',
   subtitleLoadedToast: 'Sous-titres chargés',
   urlCopiedToast: 'URL du flux copiée.',
+  themeLabel: 'Thème d’apparence',
+  darkMode: 'Mode sombre',
+  lightMode: 'Mode clair',
 };
 
 const DICTIONARIES: Record<UILanguage, Dictionary> = {

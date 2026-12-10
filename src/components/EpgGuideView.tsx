@@ -104,7 +104,7 @@ export const EpgGuideView: React.FC<EpgGuideViewProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
-          background: '#0b0b0f',
+          background: 'var(--bg-sidebar)',
         }}
       >
         <div className="pill-search-box" style={{ width: 320 }}>

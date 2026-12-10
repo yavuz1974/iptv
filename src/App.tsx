@@ -152,6 +152,11 @@ export default function App() {
     savePersistedStore(store);
   }, [store, hydrated]);
 
+  // Apply active theme attribute to root document
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', store.settings.theme || 'dark');
+  }, [store.settings.theme]);
+
   // Ctrl+F global search focus
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -591,7 +596,7 @@ export default function App() {
       : undefined;
 
   return (
-    <div className="app-root">
+    <div className="app-root" data-theme={store.settings.theme || 'dark'}>
       <WindowTitleBar windowState={windowState} />
 
       <div className="app-body">
@@ -625,6 +630,13 @@ export default function App() {
             epgLoaded={Boolean(epg && epg.programCount > 0)}
             isLoading={isLoadingSource}
             uiLanguage={store.settings.uiLanguage || 'tr'}
+            theme={store.settings.theme || 'dark'}
+            onToggleTheme={() =>
+              handleUpdateSettings({
+                ...store.settings,
+                theme: (store.settings.theme || 'dark') === 'dark' ? 'light' : 'dark',
+              })
+            }
             onChangeUiLanguage={(lang) =>
               handleUpdateSettings({ ...store.settings, uiLanguage: lang })
             }

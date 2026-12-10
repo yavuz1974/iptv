@@ -123,6 +123,7 @@ export interface PlayerSettings {
   preferredAudioLang: string;
   preferredSubtitleLang: string;
   subtitleSize: 'sm' | 'md' | 'lg';
+  theme: 'dark' | 'light';
 }
 
 export interface PersistedStore {

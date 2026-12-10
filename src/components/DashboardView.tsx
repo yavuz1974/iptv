@@ -33,8 +33,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.3 }}>
             Hoş Geldiniz — Demir Player
           </h1>
-          <p style={{ color: '#9ca3af', fontSize: 13, marginTop: 4 }}>
-            Aktif Kaynak: <strong style={{ color: '#fff' }}>{activeSource?.name || 'Henüz kaynak seçilmedi'}</strong>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 13, marginTop: 4 }}>
+            Aktif Kaynak: <strong style={{ color: 'var(--text-primary)' }}>{activeSource?.name || 'Henüz kaynak seçilmedi'}</strong>
             {activeSource?.accountInfo?.expDate ? ` · Bitiş: ${activeSource.accountInfo.expDate}` : ''}
           </p>
         </div>

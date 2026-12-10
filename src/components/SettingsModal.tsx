@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Settings, ShieldCheck, Trash2, Globe } from 'lucide-react';
+import { X, Settings, ShieldCheck, Trash2, Globe, Sun, Moon } from 'lucide-react';
 import { PlayerSettings } from '../types';
 import { getDict, UI_LANGUAGE_OPTIONS, UILanguage } from '../utils/i18n';
 
@@ -49,6 +49,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="modal-body">
+          {/* Theme Selector (Dark / Light Mode) */}
+          <div className="playlist-card">
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700 }}>
+                {settings.theme === 'light' ? (
+                  <Sun size={16} color="#d97706" />
+                ) : (
+                  <Moon size={16} color="var(--crimson-bright)" />
+                )}
+                {t.themeLabel}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                {settings.theme === 'light' ? t.lightMode : t.darkMode}
+              </div>
+            </div>
+            <div className="nav-tabs">
+              <button
+                type="button"
+                className={`nav-tab ${(settings.theme || 'dark') === 'dark' ? 'active' : ''}`}
+                onClick={() => update('theme', 'dark')}
+              >
+                <Moon size={13} />
+                {t.darkMode}
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${settings.theme === 'light' ? 'active' : ''}`}
+                onClick={() => update('theme', 'light')}
+              >
+                <Sun size={13} />
+                {t.lightMode}
+              </button>
+            </div>
+          </div>
+
           {/* Language & Subtitle Preferences */}
           <div className="form-grid-2">
             <div className="form-group">

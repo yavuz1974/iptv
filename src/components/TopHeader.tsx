@@ -12,6 +12,8 @@ import {
   Check,
   Pin,
   Globe,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { PlaylistSource, WindowState } from '../types';
 import { getDict, UI_LANGUAGE_OPTIONS, UILanguage } from '../utils/i18n';
@@ -71,6 +73,8 @@ interface TopStatusBarProps {
   epgLoaded: boolean;
   isLoading: boolean;
   uiLanguage: UILanguage;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
   onChangeUiLanguage: (lang: UILanguage) => void;
   onSelectPlaylist: (id: string) => void;
   onRefreshActive: () => void;
@@ -85,6 +89,8 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
   epgLoaded,
   isLoading,
   uiLanguage,
+  theme,
+  onToggleTheme,
   onChangeUiLanguage,
   onSelectPlaylist,
   onRefreshActive,
@@ -132,10 +138,20 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
         <ShieldCheck size={14} />
         <span style={{ fontWeight: 800, letterSpacing: 0.4 }}>DEMİR PRO</span>
         <span className="status-gold-sep" />
-        <span style={{ color: '#fef08a', fontWeight: 500 }}>{statusDetail}</span>
+        <span className="status-gold-detail">{statusDetail}</span>
       </button>
 
       <div className="top-bar-right">
+        {/* Quick Dark / Light Theme Toggle */}
+        <button
+          className="notif-btn"
+          onClick={onToggleTheme}
+          title={theme === 'dark' ? t.lightMode : t.darkMode}
+          aria-label={theme === 'dark' ? t.lightMode : t.darkMode}
+        >
+          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
+
         {/* Quick UI Language Switcher */}
         <div className="connected-pill-wrap" ref={langRef}>
           <button
@@ -143,7 +159,7 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
             onClick={() => setLangOpen((v) => !v)}
             title={t.uiLanguageLabel}
           >
-            <Globe size={14} color="#9ca3af" />
+            <Globe size={14} />
             <span>{(uiLanguage || 'tr').toUpperCase()}</span>
           </button>
 
@@ -182,12 +198,12 @@ export const TopStatusBar: React.FC<TopStatusBarProps> = ({
             onClick={() => setDropdownOpen((v) => !v)}
           >
             <span className={`connected-dot ${!activeSource ? 'offline' : ''}`} />
-            <span style={{ color: '#9ca3af', fontWeight: 500 }}>{t.connected}</span>
-            <span style={{ color: '#ffffff', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{t.connected}</span>
+            <span style={{ color: 'var(--text-primary)', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {activeSource?.name || t.noSource}
             </span>
             {activeSource && <span className="source-type-chip">{sourceTag}</span>}
-            <ChevronDown size={13} color="#9ca3af" />
+            <ChevronDown size={13} color="var(--text-secondary)" />
           </button>
 
           {dropdownOpen && (

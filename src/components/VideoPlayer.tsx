@@ -1205,7 +1205,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {channel && currentProg ? (
             <div className="preview-epg-progress-wrap">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span style={{ fontSize: 13.5, fontWeight: 600, color: '#e5e7eb' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
                   {currentProg.title}
                 </span>
                 <span className="epg-time-range">
